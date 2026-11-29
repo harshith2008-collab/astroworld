@@ -1,6 +1,23 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 
+// Stylised 3D interpretation of Orion. Depth is illustrative, not to scale.
+const stars = [
+  { name: 'Betelgeuse', x: -1.65, y: 1.25, z: -0.45, size: 0.16, color: 0xffc18e },
+  { name: 'Bellatrix', x: 1.45, y: 1.18, z: 0.25, size: 0.12, color: 0xb8d8ff },
+  { name: 'Meissa', x: -0.1, y: 2.05, z: -0.85, size: 0.085, color: 0xd7e7ff },
+  { name: 'Alnitak', x: -0.5, y: -0.02, z: 0.7, size: 0.12, color: 0xaed3ff },
+  { name: 'Alnilam', x: 0.05, y: -0.12, z: -0.15, size: 0.15, color: 0xd8e8ff },
+  { name: 'Mintaka', x: 0.58, y: -0.18, z: 0.55, size: 0.11, color: 0xb8d8ff },
+  { name: 'Saiph', x: -1.15, y: -1.55, z: 0.2, size: 0.12, color: 0xb9d7ff },
+  { name: 'Rigel', x: 1.2, y: -1.48, z: -0.5, size: 0.17, color: 0x9ecbff }
+];
+
+const links = [
+  [0, 2], [2, 1], [0, 3], [1, 5], [3, 4], [4, 5],
+  [3, 6], [5, 7], [0, 6], [1, 7]
+];
+
 export default function Planetarium3D() {
   const hostRef = useRef(null);
 
@@ -11,149 +28,125 @@ export default function Planetarium3D() {
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
-    camera.position.set(0, 0, 6.8);
+    camera.position.set(0, 0, 7.6);
 
     const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.7));
     renderer.setSize(host.clientWidth, host.clientHeight);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.15;
     host.appendChild(renderer.domElement);
 
-    scene.add(new THREE.AmbientLight(0x7894d8, 1.25));
-    const keyLight = new THREE.PointLight(0xb9d8ff, 38, 30);
-    keyLight.position.set(-3.5, 3.2, 5);
-    scene.add(keyLight);
-    const rimLight = new THREE.PointLight(0x8a62ff, 22, 20);
-    rimLight.position.set(3, -2, -2);
-    scene.add(rimLight);
+    const constellation = new THREE.Group();
+    scene.add(constellation);
 
-    const planetGroup = new THREE.Group();
-    planetGroup.position.set(0.12, 0.02, 0);
-    scene.add(planetGroup);
-
-    const planetMaterial = new THREE.ShaderMaterial({
-      uniforms: { uTime: { value: 0 } },
-      vertexShader: `
-        varying vec3 vNormal;
-        varying vec3 vPosition;
-        varying vec2 vUv;
-        void main() {
-          vUv = uv;
-          vNormal = normalize(normalMatrix * normal);
-          vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
-          vPosition = mvPosition.xyz;
-          gl_Position = projectionMatrix * mvPosition;
-        }
-      `,
-      fragmentShader: `
-        varying vec3 vNormal;
-        varying vec3 vPosition;
-        varying vec2 vUv;
-        float hash(vec2 p) {
-          return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
-        }
-        float noise(vec2 p) {
-          vec2 i = floor(p), f = fract(p);
-          f = f * f * (3.0 - 2.0 * f);
-          return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
-                     mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
-        }
-        void main() {
-          vec2 uv = vUv;
-          float n = noise(uv * 7.0) * 0.55 + noise(uv * 15.0) * 0.28 + noise(uv * 31.0) * 0.17;
-          float bands = sin(uv.y * 34.0 + noise(uv * 9.0) * 3.0) * 0.035;
-          float land = smoothstep(0.49, 0.57, n + bands);
-          vec3 ocean = mix(vec3(0.012, 0.055, 0.16), vec3(0.035, 0.24, 0.42), noise(uv * 11.0));
-          vec3 ground = mix(vec3(0.10, 0.28, 0.29), vec3(0.45, 0.55, 0.43), noise(uv * 18.0));
-          vec3 base = mix(ocean, ground, land);
-          float cloud = smoothstep(0.72, 0.86, noise(uv * 43.0 + vec2(0.0, 0.08)));
-          base = mix(base, vec3(0.72, 0.82, 0.91), cloud * 0.27);
-          vec3 normal = normalize(vNormal);
-          vec3 lightDir = normalize(vec3(-0.55, 0.65, 0.8));
-          float diffuse = max(dot(normal, lightDir), 0.0);
-          float night = 0.16 + diffuse * 0.95;
-          float rim = pow(1.0 - max(dot(normal, normalize(-vPosition)), 0.0), 2.4);
-          vec3 color = base * night + vec3(0.10, 0.28, 0.62) * rim * 0.8;
-          gl_FragColor = vec4(color, 1.0);
-          #include <tonemapping_fragment>
-          #include <colorspace_fragment>
-        }
-      `
-    });
-
-    const planet = new THREE.Mesh(new THREE.SphereGeometry(1.28, 96, 96), planetMaterial);
-    planetGroup.add(planet);
-
-    const atmosphere = new THREE.Mesh(
-      new THREE.SphereGeometry(1.34, 64, 64),
-      new THREE.ShaderMaterial({
-        vertexShader: `varying vec3 vNormal; varying vec3 vView; void main(){ vNormal=normalize(normalMatrix*normal); vec4 p=modelViewMatrix*vec4(position,1.0); vView=normalize(-p.xyz); gl_Position=projectionMatrix*p; }`,
-        fragmentShader: `varying vec3 vNormal; varying vec3 vView; void main(){ float rim=pow(1.0-max(dot(normalize(vNormal),normalize(vView)),0.0),2.1); gl_FragColor=vec4(0.22,0.55,1.0,rim*0.48); }`,
-        transparent: true, blending: THREE.AdditiveBlending, side: THREE.BackSide, depthWrite: false
-      })
-    );
-    planetGroup.add(atmosphere);
-
-    const makeOrbit = (radius, tilt, color, opacity) => {
-      const points = [];
-      for (let i = 0; i <= 180; i += 1) {
-        const a = (i / 180) * Math.PI * 2;
-        points.push(new THREE.Vector3(Math.cos(a) * radius, Math.sin(a) * radius * 0.38, 0));
-      }
-      const curve = new THREE.CatmullRomCurve3(points);
-      const orbit = new THREE.Mesh(
-        new THREE.TubeGeometry(curve, 180, 0.006, 5, false),
-        new THREE.MeshBasicMaterial({ color, transparent: true, opacity })
+    // Fine connecting filaments give the star pattern a dimensional, sculptural look.
+    const linePositions = [];
+    links.forEach(([a, b]) => {
+      linePositions.push(
+        stars[a].x, stars[a].y, stars[a].z,
+        stars[b].x, stars[b].y, stars[b].z
       );
-      orbit.rotation.z = tilt;
-      orbit.rotation.x = -0.24;
-      planetGroup.add(orbit);
-      return orbit;
-    };
-
-    makeOrbit(1.85, -0.24, 0x8cbaff, 0.44);
-    makeOrbit(2.25, 0.34, 0x9d83ff, 0.27);
-    makeOrbit(2.62, -0.5, 0x78c9e8, 0.18);
-
-    const satellites = [
-      { radius: 1.85, speed: 0.42, size: 0.105, color: 0xd8e9ff, phase: 0.2, tilt: -0.24 },
-      { radius: 2.25, speed: -0.27, size: 0.15, color: 0xa995ff, phase: 2.2, tilt: 0.34 },
-      { radius: 2.62, speed: 0.18, size: 0.075, color: 0x80d8ed, phase: 4.1, tilt: -0.5 }
-    ];
-    const satelliteMeshes = satellites.map((item) => {
-      const mesh = new THREE.Mesh(
-        new THREE.SphereGeometry(item.size, 24, 24),
-        new THREE.MeshStandardMaterial({ color: item.color, emissive: item.color, emissiveIntensity: 0.42, roughness: 0.38 })
-      );
-      planetGroup.add(mesh);
-      return mesh;
     });
-
-    const starCount = 1100;
-    const starPositions = new Float32Array(starCount * 3);
-    for (let i = 0; i < starCount; i += 1) {
-      const radius = 4 + Math.random() * 13;
-      const theta = Math.random() * Math.PI * 2;
-      const phi = Math.acos(2 * Math.random() - 1);
-      starPositions[i * 3] = radius * Math.sin(phi) * Math.cos(theta);
-      starPositions[i * 3 + 1] = radius * Math.sin(phi) * Math.sin(theta);
-      starPositions[i * 3 + 2] = radius * Math.cos(phi) - 2;
-    }
-    const starGeometry = new THREE.BufferGeometry();
-    starGeometry.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
-    const stars = new THREE.Points(starGeometry, new THREE.PointsMaterial({
-      color: 0xc9dcff, size: 0.018, transparent: true, opacity: 0.78, sizeAttenuation: true
+    const lineGeometry = new THREE.BufferGeometry();
+    lineGeometry.setAttribute('position', new THREE.Float32BufferAttribute(linePositions, 3));
+    const lines = new THREE.LineSegments(lineGeometry, new THREE.LineBasicMaterial({
+      color: 0x8db9ff, transparent: true, opacity: 0.48, blending: THREE.AdditiveBlending
     }));
-    scene.add(stars);
+    constellation.add(lines);
+
+    const starMeshes = [];
+    stars.forEach((star, index) => {
+      const core = new THREE.Mesh(
+        new THREE.SphereGeometry(star.size, 24, 24),
+        new THREE.MeshBasicMaterial({ color: star.color })
+      );
+      core.position.set(star.x, star.y, star.z);
+      constellation.add(core);
+
+      const glow = new THREE.Mesh(
+        new THREE.SphereGeometry(star.size * 3.8, 24, 24),
+        new THREE.ShaderMaterial({
+          uniforms: { tint: { value: new THREE.Color(star.color) } },
+          vertexShader: `varying vec3 vNormal; void main(){ vNormal=normalize(normalMatrix*normal); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+          fragmentShader: `uniform vec3 tint; varying vec3 vNormal; void main(){ float f=pow(1.0-abs(dot(normalize(vNormal),vec3(0.0,0.0,1.0))),2.0); gl_FragColor=vec4(tint, f*0.34); }`,
+          transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
+        })
+      );
+      glow.position.copy(core.position);
+      constellation.add(glow);
+
+      const halo = new THREE.Mesh(
+        new THREE.SphereGeometry(star.size * 7, 16, 16),
+        new THREE.MeshBasicMaterial({ color: star.color, transparent: true, opacity: 0.045, blending: THREE.AdditiveBlending, depthWrite: false })
+      );
+      halo.position.copy(core.position);
+      constellation.add(halo);
+      starMeshes.push({ core, glow, halo, phase: index * 0.8 });
+    });
+
+    // A faint star cloud behind the named constellation.
+    const dustCount = 1500;
+    const dustPositions = new Float32Array(dustCount * 3);
+    const dustColors = new Float32Array(dustCount * 3);
+    const palette = [new THREE.Color(0x8eafff), new THREE.Color(0xb9a1ff), new THREE.Color(0xd9e7ff)];
+    for (let i = 0; i < dustCount; i += 1) {
+      dustPositions[i * 3] = (Math.random() - 0.5) * 15;
+      dustPositions[i * 3 + 1] = (Math.random() - 0.5) * 9;
+      dustPositions[i * 3 + 2] = -2 - Math.random() * 8;
+      const c = palette[Math.floor(Math.random() * palette.length)];
+      dustColors[i * 3] = c.r;
+      dustColors[i * 3 + 1] = c.g;
+      dustColors[i * 3 + 2] = c.b;
+    }
+    const dustGeometry = new THREE.BufferGeometry();
+    dustGeometry.setAttribute('position', new THREE.BufferAttribute(dustPositions, 3));
+    dustGeometry.setAttribute('color', new THREE.BufferAttribute(dustColors, 3));
+    const dust = new THREE.Points(dustGeometry, new THREE.PointsMaterial({
+      size: 0.025, vertexColors: true, transparent: true, opacity: 0.85,
+      sizeAttenuation: true, blending: THREE.AdditiveBlending, depthWrite: false
+    }));
+    scene.add(dust);
+
+    // Subtle luminous nebula ribbons behind Orion.
+    const nebula = new THREE.Group();
+    scene.add(nebula);
+    for (let i = 0; i < 5; i += 1) {
+      const curvePoints = [];
+      for (let j = 0; j <= 80; j += 1) {
+        const t = j / 80;
+        curvePoints.push(new THREE.Vector3(
+          -3.8 + t * 7.6,
+          Math.sin(t * Math.PI * 2 + i * 0.7) * (0.48 + i * 0.11) - 0.25,
+          -1.8 - i * 0.24
+        ));
+      }
+      const curve = new THREE.CatmullRomCurve3(curvePoints);
+      const ribbon = new THREE.Mesh(
+        new THREE.TubeGeometry(curve, 80, 0.008 + i * 0.002, 4, false),
+        new THREE.MeshBasicMaterial({
+          color: i % 2 ? 0x9b79ef : 0x5c9fe8,
+          transparent: true, opacity: 0.12 - i * 0.012,
+          blending: THREE.AdditiveBlending
+        })
+      );
+      nebula.add(ribbon);
+    }
+
+    // Delicate coordinate grid for a scientific instrument feel.
+    const grid = new THREE.GridHelper(10, 22, 0x49608f, 0x293958);
+    grid.position.y = -2.65;
+    grid.position.z = -1.7;
+    grid.material.transparent = true;
+    grid.material.opacity = 0.13;
+    scene.add(grid);
 
     const pointer = { x: 0, y: 0 };
     const target = { x: 0, y: 0 };
     const onPointerMove = (event) => {
       const rect = host.getBoundingClientRect();
-      target.x = ((event.clientX - rect.left) / rect.width - 0.5) * 0.55;
-      target.y = ((event.clientY - rect.top) / rect.height - 0.5) * 0.35;
+      target.x = ((event.clientX - rect.left) / rect.width - 0.5) * 0.42;
+      target.y = ((event.clientY - rect.top) / rect.height - 0.5) * 0.28;
     };
     host.addEventListener('pointermove', onPointerMove);
 
@@ -164,23 +157,19 @@ export default function Planetarium3D() {
       pointer.x += (target.x - pointer.x) * 0.035;
       pointer.y += (target.y - pointer.y) * 0.035;
       if (!reducedMotion) {
-        planet.rotation.y = elapsed * 0.11;
-        planet.rotation.x = Math.sin(elapsed * 0.12) * 0.035;
-        satelliteMeshes.forEach((mesh, index) => {
-          const item = satellites[index];
-          const angle = elapsed * item.speed + item.phase;
-          mesh.position.set(
-            Math.cos(angle) * item.radius,
-            Math.sin(angle) * item.radius * 0.38,
-            Math.sin(angle) * 0.18
-          );
-          mesh.position.applyAxisAngle(new THREE.Vector3(0, 0, 1), item.tilt);
+        constellation.rotation.y = Math.sin(elapsed * 0.16) * 0.12 + pointer.x;
+        constellation.rotation.x = Math.sin(elapsed * 0.13) * 0.055 + pointer.y;
+        starMeshes.forEach((item) => {
+          const pulse = 1 + Math.sin(elapsed * 1.5 + item.phase) * 0.12;
+          item.glow.scale.setScalar(pulse);
+          item.halo.scale.setScalar(0.96 + pulse * 0.08);
         });
-        stars.rotation.y = elapsed * 0.003;
+        dust.rotation.y = elapsed * 0.006;
+        nebula.rotation.z = Math.sin(elapsed * 0.08) * 0.025;
+      } else {
+        constellation.rotation.y = pointer.x;
+        constellation.rotation.x = pointer.y;
       }
-      planetGroup.rotation.y = pointer.x;
-      planetGroup.rotation.x = pointer.y;
-      planetMaterial.uniforms.uTime.value = elapsed;
       renderer.render(scene, camera);
       if (!reducedMotion) frame = requestAnimationFrame(render);
     };
@@ -202,25 +191,28 @@ export default function Planetarium3D() {
       cancelAnimationFrame(frame);
       observer.disconnect();
       host.removeEventListener('pointermove', onPointerMove);
-      planet.geometry.dispose();
-      planetMaterial.dispose();
-      renderer.dispose();
-      if (renderer.domElement.parentNode === host) host.removeChild(renderer.domElement);
       scene.traverse((object) => {
-        if (object.geometry && object !== planet) object.geometry.dispose();
-        if (object.material && object !== planet) {
+        if (object.geometry) object.geometry.dispose();
+        if (object.material) {
           if (Array.isArray(object.material)) object.material.forEach((material) => material.dispose());
           else object.material.dispose();
         }
       });
+      renderer.dispose();
+      if (renderer.domElement.parentNode === host) host.removeChild(renderer.domElement);
     };
   }, []);
 
   return (
-    <div className="planetarium-3d" ref={hostRef} aria-label="Interactive three-dimensional planet with orbiting moons">
-      <div className="planetarium-label planetarium-label-top"><span /> LIVE 3D CELESTIAL MODEL</div>
-      <div className="planetarium-coordinate">EARTH / ORBITAL VIEW</div>
-      <div className="planetarium-caption"><strong>A world in motion.</strong><span>Move your cursor to explore the scene</span></div>
+    <div className="planetarium-3d stellar-scene" ref={hostRef} aria-label="Interactive three-dimensional Orion constellation with glowing stars and connecting lines">
+      <div className="planetarium-label"><span /> 3D STELLAR ATLAS</div>
+      <div className="planetarium-coordinate">ORION / DEEP SPACE</div>
+      <div className="stellar-nameplate">
+        <span className="stellar-index">CONSTELLATION 01</span>
+        <strong>ORION</strong>
+        <span>THE HUNTER · STELLAR MAP</span>
+      </div>
+      <div className="planetarium-caption"><strong>Eight stars. One constellation.</strong><span>Move your cursor to view it from another angle</span></div>
     </div>
   );
 }
