@@ -432,3 +432,12 @@ button { color: inherit; }
 }
 .stellar-nameplate strong { text-shadow: 0 0 24px rgba(136,177,255,.35); }
 @media (max-width:560px) { .stellar-nameplate { margin-left: -8px; padding: 9px 10px; } }
+
+
+ /* Cleaner typography over the Orion nebula scene */
+.stellar-scene { background: #02040b; border-color: rgba(157,190,255,.17); box-shadow: inset 0 0 90px rgba(22,42,100,.12), 0 30px 110px rgba(0,0,0,.32); }
+.stellar-scene::after { background: radial-gradient(ellipse at center, transparent 52%, rgba(2,4,12,.3) 100%); }
+.stellar-nameplate { top: auto; bottom: 76px; left: 23px; transform: none; padding: 9px 13px; margin: 0; border-left: 1px solid rgba(158,190,255,.35); background: linear-gradient(90deg, rgba(5,9,22,.46), transparent); }
+.stellar-nameplate strong { font-size: 23px; letter-spacing: .2em; }
+.stellar-nameplate>span:last-child { font-size: 6px; letter-spacing: .1em; }
+@media (max-width:560px) { .stellar-nameplate { left: 14px; bottom: 72px; padding: 8px 10px; } .stellar-nameplate strong { font-size: 19px; } }
