@@ -199,7 +199,7 @@ export default function SolarSystemScene({ worlds, selectedId, onSelect }) {
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.65));
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.12;
+      renderer.toneMappingExposure = 0.94;
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       renderer.domElement.className = 'solar-system-canvas';
@@ -218,7 +218,7 @@ export default function SolarSystemScene({ worlds, selectedId, onSelect }) {
       controls.target.set(0, 0, 0);
       controls.update();
 
-      scene.add(new THREE.AmbientLight(0x9ab6ef, 0.22));
+      scene.add(new THREE.AmbientLight(0x9ab6ef, 0.30));
       const sunLight = new THREE.PointLight(0xffd6a0, 1800, 0, 2);
       sunLight.position.set(0, 0, 0);
       sunLight.castShadow = true;
@@ -226,11 +226,11 @@ export default function SolarSystemScene({ worlds, selectedId, onSelect }) {
       sunLight.shadow.bias = -0.00015;
       scene.add(sunLight);
 
-      const fillLight = new THREE.DirectionalLight(0x6c91df, 0.16);
+      const fillLight = new THREE.DirectionalLight(0x789bdc, 0.28);
       fillLight.position.set(-18, 8, -12);
       scene.add(fillLight);
 
-      const starCount = 5600;
+      const starCount = 3600;
       const starPositions = new Float32Array(starCount * 3);
       const starColors = new Float32Array(starCount * 3);
       for (let i = 0; i < starCount; i++) {
@@ -249,19 +249,73 @@ export default function SolarSystemScene({ worlds, selectedId, onSelect }) {
       starGeometry.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
       starGeometry.setAttribute('color', new THREE.BufferAttribute(starColors, 3));
       const starField = new THREE.Points(starGeometry, new THREE.PointsMaterial({
-        size: 0.12, vertexColors: true, transparent: true, opacity: .9, sizeAttenuation: true
+        size: 0.075, vertexColors: true, transparent: true, opacity: .58, sizeAttenuation: true, depthWrite: false
       }));
       scene.add(starField);
+
+      // A second layer of individually resolved stars: soft diffraction spikes and a bright core.
+      const starSpriteTexture = makeCanvasTexture((ctx, w, h) => {
+        const cx = w / 2;
+        const cy = h / 2;
+        const halo = ctx.createRadialGradient(cx, cy, 0, cx, cy, w * .48);
+        halo.addColorStop(0, 'rgba(255,255,255,1)');
+        halo.addColorStop(.045, 'rgba(230,242,255,.95)');
+        halo.addColorStop(.16, 'rgba(160,198,255,.34)');
+        halo.addColorStop(.48, 'rgba(112,157,255,.08)');
+        halo.addColorStop(1, 'rgba(90,130,255,0)');
+        ctx.fillStyle = halo;
+        ctx.fillRect(0, 0, w, h);
+        const spike = ctx.createLinearGradient(0, 0, 0, h);
+        spike.addColorStop(0, 'rgba(255,255,255,0)');
+        spike.addColorStop(.5, 'rgba(255,255,255,.72)');
+        spike.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = spike;
+        ctx.fillRect(cx - 1, 5, 2, h - 10);
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(Math.PI / 2);
+        ctx.fillStyle = spike;
+        ctx.fillRect(-1, -cy + 5, 2, h - 10);
+        ctx.restore();
+        ctx.beginPath();
+        ctx.arc(cx, cy, 3.2, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+      }, 128, 128);
+      const brightStarCount = 260;
+      const brightStarPositions = new Float32Array(brightStarCount * 3);
+      const brightStarColors = new Float32Array(brightStarCount * 3);
+      for (let i = 0; i < brightStarCount; i++) {
+        const radius = 40 + Math.random() * 95;
+        const theta = Math.random() * Math.PI * 2;
+        const phi = Math.acos(2 * Math.random() - 1);
+        brightStarPositions[i * 3] = radius * Math.sin(phi) * Math.cos(theta);
+        brightStarPositions[i * 3 + 1] = radius * Math.cos(phi);
+        brightStarPositions[i * 3 + 2] = radius * Math.sin(phi) * Math.sin(theta);
+        const tint = Math.random();
+        const color = tint > .84 ? new THREE.Color('#ffd9b0') : tint > .48 ? new THREE.Color('#b9d5ff') : new THREE.Color('#f4f7ff');
+        brightStarColors[i * 3] = color.r;
+        brightStarColors[i * 3 + 1] = color.g;
+        brightStarColors[i * 3 + 2] = color.b;
+      }
+      const brightStarGeometry = new THREE.BufferGeometry();
+      brightStarGeometry.setAttribute('position', new THREE.BufferAttribute(brightStarPositions, 3));
+      brightStarGeometry.setAttribute('color', new THREE.BufferAttribute(brightStarColors, 3));
+      const brightStarField = new THREE.Points(brightStarGeometry, new THREE.PointsMaterial({
+        map: starSpriteTexture, size: .58, vertexColors: true, transparent: true, opacity: .78,
+        alphaTest: .015, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true
+      }));
+      scene.add(brightStarField);
 
       const nebulaGroup = new THREE.Group();
       const nebulaMaterial = (texture, opacity) => new THREE.MeshBasicMaterial({
         map: texture, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide
       });
-      const nebulaA = new THREE.Mesh(new THREE.PlaneGeometry(90, 42), nebulaMaterial(makeNebulaTexture('blue'), .72));
+      const nebulaA = new THREE.Mesh(new THREE.PlaneGeometry(90, 42), nebulaMaterial(makeNebulaTexture('blue'), .40));
       nebulaA.position.set(-4, 15, -35);
       nebulaA.rotation.z = -.18;
       nebulaGroup.add(nebulaA);
-      const nebulaB = new THREE.Mesh(new THREE.PlaneGeometry(72, 38), nebulaMaterial(makeNebulaTexture('violet'), .58));
+      const nebulaB = new THREE.Mesh(new THREE.PlaneGeometry(72, 38), nebulaMaterial(makeNebulaTexture('violet'), .30));
       nebulaB.position.set(30, -8, -52);
       nebulaB.rotation.z = .34;
       nebulaGroup.add(nebulaB);
@@ -296,7 +350,7 @@ export default function SolarSystemScene({ worlds, selectedId, onSelect }) {
 
       const sunHaloTexture = makeCanvasTexture((ctx, w, h) => {
         const g = ctx.createRadialGradient(w / 2, h / 2, 3, w / 2, h / 2, w / 2);
-        g.addColorStop(0, 'rgba(255,222,156,.62)');
+        g.addColorStop(0, 'rgba(255,222,156,.48)');
         g.addColorStop(.24, 'rgba(255,153,71,.25)');
         g.addColorStop(.55, 'rgba(255,108,44,.08)');
         g.addColorStop(1, 'rgba(255,100,40,0)');
@@ -304,10 +358,10 @@ export default function SolarSystemScene({ worlds, selectedId, onSelect }) {
         ctx.fillRect(0, 0, w, h);
       }, 512, 512);
       const sunHalo = new THREE.Sprite(new THREE.SpriteMaterial({
-        map: sunHaloTexture, color: 0xffb36d, transparent: true, opacity: .85,
+        map: sunHaloTexture, color: 0xffb36d, transparent: true, opacity: .58,
         blending: THREE.AdditiveBlending, depthWrite: false
       }));
-      sunHalo.scale.set(11, 11, 1);
+      sunHalo.scale.set(9, 9, 1);
       sunGroup.add(sunHalo);
       scene.add(sunGroup);
 
@@ -445,7 +499,7 @@ export default function SolarSystemScene({ worlds, selectedId, onSelect }) {
 
       const composerInstance = new EffectComposer(renderer);
       composerInstance.addPass(new RenderPass(scene, camera));
-      const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 1.18, .62, .12);
+      const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), .42, .30, .72);
       composerInstance.addPass(bloom);
       composerInstance.addPass(new OutputPass());
       composer = composerInstance;
@@ -528,7 +582,9 @@ export default function SolarSystemScene({ worlds, selectedId, onSelect }) {
           });
           sun.rotation.y += delta * .035;
           sunHalo.material.rotation += delta * .012;
-          starField.rotation.y += delta * .0014;
+          starField.rotation.y += delta * .0008;
+          brightStarField.rotation.y -= delta * .00035;
+          brightStarField.material.opacity = .70 + Math.sin(elapsed * .7) * .045;
           nebulaGroup.rotation.z = Math.sin(elapsed * .018) * .012;
           asteroidBelt.rotation.y += delta * .006;
         }
