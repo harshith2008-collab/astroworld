@@ -1,6 +1,7 @@
 
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import SolarSystemScene from './SolarSystemScene.jsx';
 
 const worlds = [
   {
@@ -123,42 +124,7 @@ export default function SolarSystemExplorer() {
 
         <section className="solar-explorer-grid" aria-label="Interactive solar system explorer">
           <div className="solar-scene-column">
-            <div className="solar-stage">
-              <div className="solar-stage-glow" />
-              <div className="solar-stage-topline">
-                <span><i /> ORRERY / LIVE SELECTION</span>
-                <span>LOCAL SYSTEM · 001</span>
-              </div>
-              <div className="solar-orbit-field" aria-label="Illustrative layout of the Sun and eight planets">
-                {orbitRings.map((ring) => (
-                  <span
-                    key={ring.id}
-                    className="solar-orbit-ring"
-                    style={{ width: ring.width, height: ring.height }}
-                  />
-                ))}
-                {worlds.map((world) => (
-                  <button
-                    type="button"
-                    key={world.id}
-                    className={'solar-body-node solar-node-' + world.id + (selectedId === world.id ? ' is-selected' : '')}
-                    style={{
-                      left: world.x + '%',
-                      top: world.y + '%',
-                      '--body-size': world.size + 'px',
-                      '--body-color': world.color
-                    }}
-                    onClick={() => chooseWorld(world.id)}
-                    aria-label={'Explore ' + world.name}
-                    aria-pressed={selectedId === world.id}
-                  >
-                    <span className={'solar-planet-sphere solar-sphere-' + world.id} />
-                    <span className="solar-body-label">{world.name.replace('The ', '')}</span>
-                  </button>
-                ))}
-              </div>
-              <div className="solar-stage-footnote"><span>✦</span> Select a planet to explore · Orbits and planet sizes are not to scale</div>
-            </div>
+            <SolarSystemScene worlds={worlds} selectedId={selectedId} onSelect={chooseWorld} />
 
             <div className="solar-world-selector">
               <div className="solar-selector-heading">
@@ -191,6 +157,12 @@ export default function SolarSystemExplorer() {
               <span className="solar-dossier-halo" />
               <span className={'solar-dossier-sphere solar-sphere-' + selected.id} />
             </div>
+            {selected.id === 'saturn' && (
+              <a className="solar-cassini-reference" href="https://science.nasa.gov/photojournal/saturn-four-years-on/" target="_blank" rel="noreferrer">
+                <img src="/assets/solar-system/saturn-cassini.jpg" alt="Saturn and its rings photographed by NASA's Cassini spacecraft" />
+                <span>REAL CASSINI IMAGERY · NASA / JPL / SPACE SCIENCE INSTITUTE ↗</span>
+              </a>
+            )}
             <span className="solar-world-type">{selected.type}</span>
             <h2>{selected.name}</h2>
             <p className="solar-world-intro">{selected.intro}</p>
@@ -238,12 +210,15 @@ export default function SolarSystemExplorer() {
         <section className="solar-source-notes">
           <div>
             <span className="eyebrow">RESEARCH NOTES</span>
-            <p>Planetary measurements are rounded. Moon counts follow the NASA GSFC fact sheet and can change as new moons are confirmed. The orrery is an illustrative visualisation, not a scale model.</p>
+            <p>Planetary measurements are rounded. Moon counts follow the NASA GSFC fact sheet and can change as new moons are confirmed. The 3D orrery is illustrative, not a scale model. Mercury uses NASA's MESSENGER global mosaic; Venus, Earth, Mars and Jupiter use NASA/JPL planetary maps. Saturn, Uranus and Neptune use stylised atmospheric textures rather than being presented as NASA global maps.</p>
           </div>
           <div className="solar-source-links">
             <a href="https://nssdc.gsfc.nasa.gov/planetary/factsheet/" target="_blank" rel="noreferrer">NASA planetary fact sheet ↗</a>
             <a href="https://science.nasa.gov/solar-system/planets/" target="_blank" rel="noreferrer">NASA · About the planets ↗</a>
             <a href="https://science.nasa.gov/sun/facts/" target="_blank" rel="noreferrer">NASA · The Sun ↗</a>
+            <a href="https://maps.jpl.nasa.gov/tmaps/" target="_blank" rel="noreferrer">NASA/JPL planetary texture maps ↗</a>
+            <a href="https://science.nasa.gov/photojournal/saturn-four-years-on/" target="_blank" rel="noreferrer">Cassini · Saturn reference image ↗</a>
+            <a href="https://science.nasa.gov/photojournal/full-global-mercury-mosaic/" target="_blank" rel="noreferrer">MESSENGER · Mercury global mosaic ↗</a>
           </div>
         </section>
       </div>
