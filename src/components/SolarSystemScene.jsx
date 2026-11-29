@@ -132,22 +132,72 @@ function makeRingTexture() {
 }
 
 function makeNebulaTexture(tint) {
+  const width = 640;
+  const height = 384;
   return makeCanvasTexture((ctx, w, h) => {
-    const colors = tint === 'violet'
-      ? ['rgba(115,85,200,.0)', 'rgba(110,91,204,.24)', 'rgba(50,45,110,0)']
-      : ['rgba(50,110,185,0)', 'rgba(48,125,190,.22)', 'rgba(30,48,100,0)'];
-    for (let i = 0; i < 24; i++) {
-      const x = Math.random() * w;
-      const y = Math.random() * h;
-      const r = 70 + Math.random() * 190;
-      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-      g.addColorStop(0, colors[1]);
-      g.addColorStop(.55, colors[1]);
-      g.addColorStop(1, colors[2]);
-      ctx.fillStyle = g;
-      ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    // Smooth multi-scale noise creates cloud-like structure instead of overlapping blurry blobs.
+    let seed = tint === 'violet' ? 7391 : 28411;
+    const random = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+    const smooth = (t) => t * t * (3 - 2 * t);
+    const noise = (x, y, columns, rows, grid) => {
+      const gx = x / w * columns;
+      const gy = y / h * rows;
+      const ix = Math.floor(gx);
+      const iy = Math.floor(gy);
+      const fx = smooth(gx - ix);
+      const fy = smooth(gy - iy);
+      const at = (xx, yy) => grid[(Math.max(0, Math.min(rows, yy)) * (columns + 1)) + Math.max(0, Math.min(columns, xx))];
+      const a = at(ix, iy) * (1 - fx) + at(ix + 1, iy) * fx;
+      const b = at(ix, iy + 1) * (1 - fx) + at(ix + 1, iy + 1) * fx;
+      return a * (1 - fy) + b * fy;
+    };
+    const layers = [
+      { c: 4, r: 3, weight: .48 },
+      { c: 9, r: 6, weight: .27 },
+      { c: 19, r: 12, weight: .16 },
+      { c: 38, r: 23, weight: .09 }
+    ].map(({ c, r, weight }) => ({
+      c, r, weight,
+      grid: Array.from({ length: (c + 1) * (r + 1) }, random)
+    }));
+    const image = ctx.createImageData(w, h);
+    const blue = tint !== 'violet';
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        let density = 0;
+        for (const layer of layers) density += noise(x, y, layer.c, layer.r, layer.grid) * layer.weight;
+        // Keep most of the canvas transparent; only the soft upper-density clouds remain visible.
+        const cloud = Math.max(0, Math.min(1, (density - .48) / .25));
+        const alpha = Math.pow(cloud, 1.65) * (blue ? .27 : .16);
+        const i = (y * w + x) * 4;
+        const variation = Math.max(0, Math.min(1, (density - .48) / .52));
+        image.data[i] = blue ? 34 + variation * 25 : 60 + variation * 18;
+        image.data[i + 1] = blue ? 69 + variation * 48 : 48 + variation * 27;
+        image.data[i + 2] = blue ? 124 + variation * 72 : 116 + variation * 78;
+        image.data[i + 3] = Math.round(alpha * 255);
+      }
     }
-  });
+    ctx.putImageData(image, 0, 0);
+    // Fine, faint filaments add depth without turning the background into a bright blue sheet.
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    ctx.filter = 'blur(13px)';
+    for (let i = 0; i < 12; i++) {
+      const x = random() * w;
+      const y = random() * h;
+      const length = 70 + random() * 210;
+      ctx.beginPath();
+      ctx.moveTo(x - length * .5, y + random() * 20);
+      ctx.bezierCurveTo(x - length * .2, y - 22, x + length * .18, y + 24, x + length * .5, y - 5);
+      ctx.strokeStyle = blue ? 'rgba(95,145,205,.045)' : 'rgba(135,115,205,.035)';
+      ctx.lineWidth = 3 + random() * 8;
+      ctx.stroke();
+    }
+    ctx.restore();
+  }, width, height);
 }
 
 function makeLabel(text) {
@@ -309,15 +359,15 @@ export default function SolarSystemScene({ worlds, selectedId, onSelect }) {
 
       const nebulaGroup = new THREE.Group();
       const nebulaMaterial = (texture, opacity) => new THREE.MeshBasicMaterial({
-        map: texture, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide
+        map: texture, transparent: true, opacity, depthWrite: false, blending: THREE.NormalBlending, side: THREE.DoubleSide, toneMapped: false
       });
-      const nebulaA = new THREE.Mesh(new THREE.PlaneGeometry(90, 42), nebulaMaterial(makeNebulaTexture('blue'), .40));
-      nebulaA.position.set(-4, 15, -35);
-      nebulaA.rotation.z = -.18;
+      const nebulaA = new THREE.Mesh(new THREE.PlaneGeometry(90, 42), nebulaMaterial(makeNebulaTexture('blue'), .72));
+      nebulaA.position.set(-8, 19, -43);
+      nebulaA.rotation.z = -.31;
       nebulaGroup.add(nebulaA);
-      const nebulaB = new THREE.Mesh(new THREE.PlaneGeometry(72, 38), nebulaMaterial(makeNebulaTexture('violet'), .30));
-      nebulaB.position.set(30, -8, -52);
-      nebulaB.rotation.z = .34;
+      const nebulaB = new THREE.Mesh(new THREE.PlaneGeometry(72, 38), nebulaMaterial(makeNebulaTexture('violet'), .48));
+      nebulaB.position.set(34, -13, -59);
+      nebulaB.rotation.z = .22;
       nebulaGroup.add(nebulaB);
       scene.add(nebulaGroup);
 
