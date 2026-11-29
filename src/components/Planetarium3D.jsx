@@ -1,15 +1,15 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 
 const stars = [
-  { name: 'Betelgeuse', x: -1.62, y: 1.2, z: 0.12, size: 0.115, color: 0xffc18f },
-  { name: 'Bellatrix', x: 1.42, y: 1.14, z: 0.18, size: 0.09, color: 0xc8dcff },
-  { name: 'Meissa', x: -0.1, y: 1.92, z: -0.05, size: 0.075, color: 0xe1edff },
-  { name: 'Alnitak', x: -0.48, y: -0.02, z: 0.28, size: 0.09, color: 0xc4ddff },
-  { name: 'Alnilam', x: 0.05, y: -0.1, z: 0.22, size: 0.105, color: 0xe3efff },
-  { name: 'Mintaka', x: 0.58, y: -0.16, z: 0.32, size: 0.085, color: 0xc5ddff },
-  { name: 'Saiph', x: -1.13, y: -1.48, z: 0.08, size: 0.09, color: 0xc9ddff },
-  { name: 'Rigel', x: 1.18, y: -1.42, z: 0.12, size: 0.13, color: 0xb8d5ff }
+  { name: 'Betelgeuse', fact: 'A red supergiant marking Orion’s shoulder. Its reddish colour comes from its relatively cool surface.', distance: 'About 640 light-years away', x: -1.62, y: 1.2, z: 0.12, size: 0.115, color: 0xffc18f },
+  { name: 'Bellatrix', fact: 'A hot blue giant star that marks Orion’s other shoulder.', distance: 'About 250 light-years away', x: 1.42, y: 1.14, z: 0.18, size: 0.09, color: 0xc8dcff },
+  { name: 'Meissa', fact: 'A multiple-star system at the head of Orion, also known as Lambda Orionis.', distance: 'Roughly 1,000 light-years away', x: -0.1, y: 1.92, z: -0.05, size: 0.075, color: 0xe1edff },
+  { name: 'Alnitak', fact: 'The easternmost star in Orion’s Belt. It is a hot, massive multiple-star system.', distance: 'About 1,260 light-years away', x: -0.48, y: -0.02, z: 0.28, size: 0.09, color: 0xc4ddff },
+  { name: 'Alnilam', fact: 'The middle star in Orion’s Belt, a luminous blue supergiant.', distance: 'About 2,000 light-years away', x: 0.05, y: -0.1, z: 0.22, size: 0.105, color: 0xe3efff },
+  { name: 'Mintaka', fact: 'The westernmost star in Orion’s Belt, actually a multiple-star system.', distance: 'About 1,200 light-years away', x: 0.58, y: -0.16, z: 0.32, size: 0.085, color: 0xc5ddff },
+  { name: 'Saiph', fact: 'A hot blue supergiant that forms one of Orion’s lower corners.', distance: 'About 650 light-years away', x: -1.13, y: -1.48, z: 0.08, size: 0.09, color: 0xc9ddff },
+  { name: 'Rigel', fact: 'A brilliant blue-white supergiant marking Orion’s foot and one of the brightest stars in the night sky.', distance: 'About 860 light-years away', x: 1.18, y: -1.42, z: 0.12, size: 0.13, color: 0xb8d5ff }
 ];
 const links = [[0,2],[2,1],[0,3],[1,5],[3,4],[4,5],[3,6],[5,7]];
 
@@ -46,6 +46,7 @@ const nebulaFragment = `
 
 export default function Planetarium3D() {
   const hostRef = useRef(null);
+  const [selectedStar, setSelectedStar] = useState(null);
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return undefined;
@@ -139,7 +140,9 @@ export default function Planetarium3D() {
       const point = new THREE.Group();
       point.position.set(star.x, star.y, star.z);
       constellation.add(point);
-      point.add(new THREE.Mesh(new THREE.SphereGeometry(star.size, 32, 32), new THREE.MeshBasicMaterial({ color: star.color })));
+      const core = new THREE.Mesh(new THREE.SphereGeometry(star.size, 32, 32), new THREE.MeshBasicMaterial({ color: star.color }));
+      core.userData.star = star;
+      point.add(core);
 
       const halo = new THREE.Sprite(new THREE.SpriteMaterial({
         map: makeRadialTexture(star.color), color: star.color, transparent: true, opacity: 0.8,
@@ -164,6 +167,19 @@ export default function Planetarium3D() {
       target.x = ((event.clientX - rect.left) / rect.width - 0.5) * 0.22;
       target.y = ((event.clientY - rect.top) / rect.height - 0.5) * 0.16;
     };
+    const raycaster = new THREE.Raycaster();
+    const pointerNdc = new THREE.Vector2();
+    const onPointerClick = (event) => {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointerNdc.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+      pointerNdc.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointerNdc, camera);
+      const hits = raycaster.intersectObjects(constellation.children, true);
+      const hit = hits.find((item) => item.object.userData.star);
+      if (hit) setSelectedStar(hit.object.userData.star);
+    };
+    renderer.domElement.addEventListener('click', onPointerClick);
+    renderer.domElement.style.cursor = 'pointer';
     host.addEventListener('pointermove', onPointerMove);
     let frame = 0;
     const clock = new THREE.Clock();
@@ -206,6 +222,7 @@ export default function Planetarium3D() {
       cancelAnimationFrame(frame);
       observer.disconnect();
       host.removeEventListener('pointermove', onPointerMove);
+      renderer.domElement.removeEventListener('click', onPointerClick);
       scene.traverse((object) => {
         if (object.geometry) object.geometry.dispose();
         if (object.material) {
@@ -227,7 +244,16 @@ export default function Planetarium3D() {
         <strong>ORION</strong>
         <span>THE HUNTER · A WINDOW INTO DEEP SPACE</span>
       </div>
-      <div className="planetarium-caption"><strong>Eight stars. An infinite universe.</strong><span>Move your cursor to explore the depth of space</span></div>
+      <div className="planetarium-caption"><strong>Eight stars. An infinite universe.</strong><span>Select any glowing star to uncover its story</span></div>
+      {selectedStar && (
+        <div className="orion-star-card" role="status" aria-live="polite">
+          <button className="orion-star-close" type="button" onClick={() => setSelectedStar(null)} aria-label="Close star information">×</button>
+          <span className="orion-card-kicker">ORION / STELLAR PROFILE</span>
+          <strong>{selectedStar.name}</strong>
+          <p>{selectedStar.fact}</p>
+          <span className="orion-card-distance">{selectedStar.distance}</span>
+        </div>
+      )}
     </div>
   );
 }

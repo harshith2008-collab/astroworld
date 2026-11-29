@@ -441,3 +441,36 @@ button { color: inherit; }
 .stellar-nameplate strong { font-size: 23px; letter-spacing: .2em; }
 .stellar-nameplate>span:last-child { font-size: 6px; letter-spacing: .1em; }
 @media (max-width:560px) { .stellar-nameplate { left: 14px; bottom: 72px; padding: 8px 10px; } .stellar-nameplate strong { font-size: 19px; } }
+
+
+/* Site-wide cinematic deep-space atmosphere, matched to the Orion hero */
+html, body, #root { min-height: 100%; background: #02040b; }
+.app-shell {
+  background: radial-gradient(ellipse at 52% 17%, rgba(49,92,170,.22), transparent 42%),
+    radial-gradient(ellipse at 83% 38%, rgba(123,85,178,.17), transparent 38%),
+    radial-gradient(ellipse at 13% 72%, rgba(40,110,148,.13), transparent 42%), #02040b;
+}
+.app-shell::before {
+  opacity: .12;
+  background-image: radial-gradient(ellipse at 50% 28%, rgba(76,111,190,.13), transparent 55%),
+    linear-gradient(rgba(117,141,193,.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(117,141,193,.025) 1px, transparent 1px);
+  background-size: auto, 72px 72px, 72px 72px;
+  mask-image: none;
+}
+.ambient { opacity: .14; filter: blur(135px); }
+.orion-star-card {
+  position: absolute; z-index: 4; right: 22px; bottom: 68px; width: min(285px, calc(100% - 44px));
+  padding: 17px 19px 16px; border: 1px solid rgba(157,190,255,.26); border-radius: 12px;
+  background: linear-gradient(145deg, rgba(8,15,34,.94), rgba(7,9,22,.88));
+  box-shadow: 0 16px 48px rgba(0,0,0,.38), inset 0 1px rgba(255,255,255,.035);
+  backdrop-filter: blur(16px); animation: star-card-in .22s ease-out;
+}
+.orion-card-kicker { display:block; margin-bottom:9px; color:#8fa8dc; font: 8px 'DM Mono',monospace; letter-spacing:.16em; }
+.orion-star-card strong { display:block; color:#edf3ff; font-size:20px; font-weight:500; letter-spacing:.06em; }
+.orion-star-card p { margin:9px 0 11px; color:#b5c0d9; font-size:11px; line-height:1.65; }
+.orion-card-distance { color:#91a6ce; font:9px 'DM Mono',monospace; letter-spacing:.04em; }
+.orion-star-close { position:absolute; top:8px; right:10px; border:0; background:transparent; color:#aebcda; font-size:21px; cursor:pointer; }
+.orion-star-close:hover { color:white; }
+@keyframes star-card-in { from { opacity:0; transform:translateY(7px); } to { opacity:1; transform:translateY(0); } }
+@media (max-width:560px) { .orion-star-card { right:12px; bottom:64px; width:min(270px,calc(100% - 24px)); } }
