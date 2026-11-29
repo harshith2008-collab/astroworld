@@ -231,7 +231,7 @@ export default function SolarSystemExplorer() {
             <div className="solar-dwarf-list">
               {['Ceres', 'Pluto', 'Haumea', 'Makemake', 'Eris'].map((name) => <span key={name}>{name}</span>)}
             </div>
-            <a href="https://science.nasa.gov/solar-system/planets/dwarf-planets/" target="_blank" rel="noreferrer">Explore dwarf planets <span>↗</span></a>
+            <a href="https://science.nasa.gov/dwarf-planets/" target="_blank" rel="noreferrer">Explore dwarf planets <span>↗</span></a>
           </article>
         </section>
 
