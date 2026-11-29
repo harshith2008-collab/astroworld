@@ -2,6 +2,7 @@ import { Route, Routes } from 'react-router-dom';
 import SiteHeader from './components/SiteHeader.jsx';
 import Starfield from './components/Starfield.jsx';
 import ConstellationMap from './components/ConstellationMap.jsx';
+import Planetarium3D from './components/Planetarium3D.jsx';
 import DestinationPage from './components/DestinationPage.jsx';
 import { officialSources } from './data/destinations.js';
 
@@ -25,8 +26,8 @@ function HomePage() {
             <div><strong>01</strong><span>UNIVERSE</span></div>
           </div>
         </div>
-        <div className="hero-visual" id="constellation">
-          <ConstellationMap />
+        <div className="hero-visual hero-visual-3d">
+          <Planetarium3D />
         </div>
         <div className="hero-side-note">A SMALL WINDOW INTO A VERY LARGE UNIVERSE <span>— EST. 2026</span></div>
         <div className="scroll-cue"><span /> SCROLL TO EXPLORE</div>
@@ -46,6 +47,15 @@ function HomePage() {
           <article><span className="principle-number">02 / UNDERSTAND</span><div className="principle-icon">⌁</div><h3>Make sense of science</h3><p>Turn complex astronomy into clear explanations, comparisons and experiments.</p></article>
           <article><span className="principle-number">03 / VERIFY</span><div className="principle-icon">✳</div><h3>Follow the evidence</h3><p>Connect every research topic to trusted scientific sources and mission records.</p></article>
         </div>
+      </section>
+
+      <section className="constellation-feature" id="constellation">
+        <div className="section-index">02 <span>— CHOOSE YOUR DESTINATION</span></div>
+        <div className="constellation-feature-heading">
+          <div><span className="eyebrow">A MAP OF POSSIBILITIES</span><h2>Where will curiosity<br /><span>take you?</span></h2></div>
+          <p>Select a glowing point in the constellation to open a new corner of AstroWorld.</p>
+        </div>
+        <ConstellationMap />
       </section>
 
       <section className="source-strip">
