@@ -1,9 +1,12 @@
 import { Link, useParams } from 'react-router-dom';
 import { destinations, officialSources } from '../data/destinations.js';
+import SolarSystemExplorer from './SolarSystemExplorer.jsx';
 
 export default function DestinationPage() {
   const { slug } = useParams();
   const destination = destinations.find((item) => item.id === slug);
+
+  if (slug === 'solar-system') return <SolarSystemExplorer />;
 
   if (!destination) {
     return (
